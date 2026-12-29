@@ -96,12 +96,12 @@
   </section>
 
   <section>
-    <h2>5. Formularz i klawiatura</h2>
-    <p>Otwórz formularz i dotknij po kolei każdego z trzech pól. W każdym wpisz kilka liter i sprawdź, czy „Zapisz” na górze jest widoczne nad otwartą klawiaturą. Na końcu dotknij „Zapisz” albo „Anuluj”.</p>
-    <button id="form1">Otwórz formularz 1</button>
-    <div data-q="formularz-1-Zapisz-widoczne"><p>Formularz 1: czy „Zapisz” było widoczne w każdym polu?</p></div>
+    <h2>5. Powtórka: formularz i klawiatura</h2>
+    <p>Na górnym pasku jest cyfra, inna dla każdego pola. Dotknij pola, poczekaj aż klawiatura się wysunie i wpisz cyfrę, którą widzisz. Nie przewijaj, żeby jej szukać. Jeśli jej nie widać, wpisz 0. Po trzech polach dotknij „Zapisz”.</p>
     <button id="form2">Otwórz formularz 2</button>
-    <div data-q="formularz-2-Zapisz-widoczne"><p>Formularz 2: czy „Zapisz” było widoczne w każdym polu?</p></div>
+    <p id="outF2" class="status" role="status"></p>
+    <button id="form3">Otwórz formularz 3</button>
+    <p id="outF3" class="status" role="status"></p>
   </section>
 
   <section>
@@ -118,17 +118,17 @@
   <div class="scr">
     <div class="bar">
       <button id="formCancel" class="light">Anuluj</button>
-      <h2 id="formTitle">Formularz</h2>
+      <h2><span id="formTitle">Formularz</span>: <span id="digit" aria-live="polite"></span></h2>
       <button id="formSave">Zapisz</button>
     </div>
     <div class="fields">
       <label for="f1">Pole 1: Co ustalono?</label>
-      <textarea id="f1"></textarea>
+      <textarea id="f1" inputmode="text" autocomplete="off" aria-describedby="digit"></textarea>
       <label for="f2">Pole 2: Dlaczego?</label>
-      <textarea id="f2"></textarea>
+      <textarea id="f2" inputmode="text" autocomplete="off" aria-describedby="digit"></textarea>
       <p class="gap">Tu w aplikacji będzie wybór terminu.</p>
       <label for="f3">Pole 3: Co odrzucono?</label>
-      <textarea id="f3"></textarea>
+      <textarea id="f3" inputmode="text" autocomplete="off" aria-describedby="digit"></textarea>
     </div>
   </div>
 </div>
@@ -194,7 +194,7 @@ function render() {
     : 'Wszystkie odpowiedzi są zaznaczone.';
   $('result').textContent = [
     'WYNIK PRÓBY',
-    ...Object.entries(state.answers).map(([k, v]) => `${k}: ${v}`),
+    ...Object.entries(state.answers).filter(([k]) => document.querySelector(`[data-q="${k}"]`)).map(([k, v]) => `${k}: ${v}`),
     '', ...state.log
   ].join('\n');
 }
@@ -292,56 +292,83 @@ $('file').onchange = async event => {
   event.target.value = '';
 };
 
-// Formularz 1 ma układ z projektu. Formularz 2 dopasowuje się do obszaru nad klawiaturą.
-const form = $('form'), vv = window.visualViewport;
-let formNo = 0, seen = {}, opener = null, pageY = 0;
+// Oba formularze dopasowują się do obszaru nad klawiaturą.
+// 2: po zdarzeniach visualViewport. 3: w każdej klatce, cofa też przewinięcie strony przez system.
+const form = $('form'), scr = form.querySelector('.scr'), vv = window.visualViewport;
+const FIELDS = ['f1', 'f2', 'f3'];
+let formNo = 0, digits = {}, samples = {}, opener = null, pageY = 0, sampler = 0;
+
 function fit() {
-  if (formNo !== 2 || !vv) return;
-  form.style.top = vv.offsetTop + 'px';
-  form.style.height = vv.height + 'px';
+  if (!formNo || !vv) return;
+  if (formNo === 3 && scrollY) scrollTo(0, 0);
+  const top = vv.offsetTop + 'px', height = vv.height + 'px';
+  if (form.style.top !== top) form.style.top = top;
+  if (form.style.height !== height) {
+    form.style.height = height;
+    if (formNo === 3) keepFieldInView();
+  }
 }
-// Pomiar uzupełnia odpowiedź Macieja: czy cały przycisk mieści się w widocznym obszarze.
-function measure() {
+function keepFieldInView() {
   const field = document.activeElement;
-  if (!formNo || !vv || field.tagName !== 'TEXTAREA') return;
+  if (!FIELDS.includes(field.id)) return;
+  const f = field.getBoundingClientRect(), s = scr.getBoundingClientRect(), bar = form.querySelector('.bar').offsetHeight;
+  if (f.bottom > s.bottom - 8) scr.scrollTop += f.bottom - s.bottom + 8;
+  else if (f.top < s.top + bar + 8) scr.scrollTop -= s.top + bar + 8 - f.top;
+}
+function frame() {
+  if (formNo !== 3) return;
+  fit();
+  requestAnimationFrame(frame);
+}
+// Zapisujemy surowe liczby. O wyniku decyduje cyfra wpisana przez człowieka.
+function sample() {
+  const id = document.activeElement.id;
+  if (!formNo || !vv || !FIELDS.includes(id)) return;
   const box = $('formSave').getBoundingClientRect();
-  const visible = box.top >= vv.offsetTop - 1 && box.bottom <= vv.offsetTop + vv.height + 1;
-  const old = seen[field.id];
-  seen[field.id] = {
-    visible: visible && (!old || old.visible),
-    keyboard: Math.max(old ? old.keyboard : 0, Math.round(document.documentElement.clientHeight - vv.height))
-  };
+  const ok = box.top >= vv.offsetTop - 1 && box.bottom <= vv.offsetTop + vv.height + 1;
+  const x = samples[id] = samples[id] || { n: 0, bad: 0 };
+  x.n++;
+  if (!ok) x.bad++;
+  x.last = `${ok ? 'widoczny' : 'poza'} [przycisk ${Math.round(box.top)}-${Math.round(box.bottom)}, vv ${Math.round(vv.offsetTop)}+${Math.round(vv.height)}, okno ${innerHeight}, przewinięcie ${Math.round(scrollY)}]`;
 }
 function openForm(no) {
-  formNo = no; seen = {}; opener = document.activeElement; pageY = scrollY;
+  formNo = no; samples = {}; opener = document.activeElement; pageY = scrollY;
+  const pool = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(() => Math.random() - 0.5);
+  digits = Object.fromEntries(FIELDS.map((id, i) => [id, String(pool[i])]));
   $('formTitle').textContent = 'Formularz ' + no;
-  for (const id of ['f1', 'f2', 'f3']) $(id).value = '';
-  form.classList.toggle('fitted', no === 2);
+  $('digit').textContent = '';
+  for (const id of FIELDS) $(id).value = '';
+  form.classList.add('fitted');
   form.hidden = false;
   document.documentElement.classList.add('form-open');
-  form.querySelector('.scr').scrollTop = 0;
+  scr.scrollTop = 0;
   fit();
-  $('f1').focus();
+  if (no === 3) frame();
+  sampler = setInterval(sample, 100);
 }
 function closeForm(how) {
-  const summary = ['f1', 'f2', 'f3'].map((id, i) => `pole ${i + 1}: ` +
-    (seen[id] ? `${seen[id].visible ? 'widoczny' : 'NIEWIDOCZNY'}, klawiatura ${seen[id].keyboard} px` : 'bez pomiaru')).join('; ');
+  clearInterval(sampler);
   const no = formNo;
+  const good = FIELDS.filter(id => $(id).value.trim() === digits[id]).length;
+  const summary = FIELDS.map((id, i) => {
+    const x = samples[id];
+    return `pole ${i + 1}: była ${digits[id]}, wpisano ${$(id).value.trim().slice(0, 9) || 'nic'}` +
+      (x ? `, poza ekranem ${x.bad}/${x.n} próbek, na końcu ${x.last}` : ', bez pomiaru');
+  }).join('; ');
   formNo = 0;
   form.hidden = true;
   form.removeAttribute('style');
   document.documentElement.classList.remove('form-open');
   scrollTo(0, pageY);
   if (opener) opener.focus({ preventScroll: true });
-  log(`formularz ${no}, ${how}; pomiar przycisku Zapisz: ${summary}`);
+  $('outF' + no).textContent = `Formularz ${no}: zgodne cyfry ${good} z 3.`;
+  log(`formularz ${no}, ${how}; zgodne cyfry ${good}/3; ${summary}`);
 }
-$('form1').onclick = () => openForm(1);
 $('form2').onclick = () => openForm(2);
+$('form3').onclick = () => openForm(3);
 $('formSave').onclick = () => closeForm('Zapisz');
 $('formCancel').onclick = () => closeForm('Anuluj');
-// Opóźnienie, bo klawiatura wysuwa się z animacją.
-form.addEventListener('focusin', () => setTimeout(measure, 700));
-form.addEventListener('input', measure);
+form.addEventListener('focusin', event => { if (digits[event.target.id]) $('digit').textContent = digits[event.target.id]; });
 if (vv) for (const type of ['resize', 'scroll']) vv.addEventListener(type, fit);
 
 $('copy').onclick = async () => {
