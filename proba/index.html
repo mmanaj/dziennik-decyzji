@@ -31,6 +31,19 @@
   label { display: block; margin-bottom: 6px; }
   pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: #f1f3f7; border-radius: 10px; padding: 12px; }
   :focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+  /* Formularz próbny: układ jak stan C1 projektu, przewija się wnętrze, a pasek jest przyklejony. */
+  html.form-open, html.form-open body { height: 100%; overflow: hidden; }
+  html.form-open body { padding: 0; }
+  html.form-open body > :not(#form) { display: none; }
+  #form { height: 100%; display: flex; flex-direction: column; background: #fff; }
+  #form.fitted { position: fixed; left: 0; right: 0; top: 0; }
+  .scr { flex: 1; min-height: 0; overflow-y: auto; }
+  .bar { position: sticky; top: 0; z-index: 2; background: #fff; border-bottom: 1px solid #ccc; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(env(safe-area-inset-top) + 6px) 8px 6px; }
+  .bar button { width: auto; min-height: 44px; margin: 0; }
+  .bar h2 { margin: 0; }
+  .fields { padding: 20px; }
+  textarea { font: inherit; display: block; width: 100%; min-height: 98px; border: 1px solid #767676; border-radius: 12px; padding: 12px; margin-bottom: 20px; resize: none; }
+  .gap { min-height: 190px; border: 1px dashed #767676; border-radius: 12px; padding: 12px; margin-bottom: 20px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -83,7 +96,16 @@
   </section>
 
   <section>
-    <h2>5. Wynik</h2>
+    <h2>5. Formularz i klawiatura</h2>
+    <p>Otwórz formularz i dotknij po kolei każdego z trzech pól. W każdym wpisz kilka liter i sprawdź, czy „Zapisz” na górze jest widoczne nad otwartą klawiaturą. Na końcu dotknij „Zapisz” albo „Anuluj”.</p>
+    <button id="form1">Otwórz formularz 1</button>
+    <div data-q="formularz-1-Zapisz-widoczne"><p>Formularz 1: czy „Zapisz” było widoczne w każdym polu?</p></div>
+    <button id="form2">Otwórz formularz 2</button>
+    <div data-q="formularz-2-Zapisz-widoczne"><p>Formularz 2: czy „Zapisz” było widoczne w każdym polu?</p></div>
+  </section>
+
+  <section>
+    <h2>6. Wynik</h2>
     <p id="missing"></p>
     <p>Skopiuj wynik i wklej go w wątku z Claude.</p>
     <button id="copy">Kopiuj wynik</button>
@@ -91,6 +113,25 @@
     <pre id="result" tabindex="0" aria-label="Wynik próby"></pre>
   </section>
 </main>
+
+<div id="form" role="dialog" aria-modal="true" aria-labelledby="formTitle" hidden>
+  <div class="scr">
+    <div class="bar">
+      <button id="formCancel" class="light">Anuluj</button>
+      <h2 id="formTitle">Formularz</h2>
+      <button id="formSave">Zapisz</button>
+    </div>
+    <div class="fields">
+      <label for="f1">Pole 1: Co ustalono?</label>
+      <textarea id="f1"></textarea>
+      <label for="f2">Pole 2: Dlaczego?</label>
+      <textarea id="f2"></textarea>
+      <p class="gap">Tu w aplikacji będzie wybór terminu.</p>
+      <label for="f3">Pole 3: Co odrzucono?</label>
+      <textarea id="f3"></textarea>
+    </div>
+  </div>
+</div>
 
 <script>
 'use strict';
@@ -250,6 +291,58 @@ $('file').onchange = async event => {
   log(`import: ${result}; ${info}; dziennik przed importem pusty: ${wasEmpty ? 'tak' : 'nie'}`);
   event.target.value = '';
 };
+
+// Formularz 1 ma układ z projektu. Formularz 2 dopasowuje się do obszaru nad klawiaturą.
+const form = $('form'), vv = window.visualViewport;
+let formNo = 0, seen = {}, opener = null, pageY = 0;
+function fit() {
+  if (formNo !== 2 || !vv) return;
+  form.style.top = vv.offsetTop + 'px';
+  form.style.height = vv.height + 'px';
+}
+// Pomiar uzupełnia odpowiedź Macieja: czy cały przycisk mieści się w widocznym obszarze.
+function measure() {
+  const field = document.activeElement;
+  if (!formNo || !vv || field.tagName !== 'TEXTAREA') return;
+  const box = $('formSave').getBoundingClientRect();
+  const visible = box.top >= vv.offsetTop - 1 && box.bottom <= vv.offsetTop + vv.height + 1;
+  const old = seen[field.id];
+  seen[field.id] = {
+    visible: visible && (!old || old.visible),
+    keyboard: Math.max(old ? old.keyboard : 0, Math.round(document.documentElement.clientHeight - vv.height))
+  };
+}
+function openForm(no) {
+  formNo = no; seen = {}; opener = document.activeElement; pageY = scrollY;
+  $('formTitle').textContent = 'Formularz ' + no;
+  for (const id of ['f1', 'f2', 'f3']) $(id).value = '';
+  form.classList.toggle('fitted', no === 2);
+  form.hidden = false;
+  document.documentElement.classList.add('form-open');
+  form.querySelector('.scr').scrollTop = 0;
+  fit();
+  $('f1').focus();
+}
+function closeForm(how) {
+  const summary = ['f1', 'f2', 'f3'].map((id, i) => `pole ${i + 1}: ` +
+    (seen[id] ? `${seen[id].visible ? 'widoczny' : 'NIEWIDOCZNY'}, klawiatura ${seen[id].keyboard} px` : 'bez pomiaru')).join('; ');
+  const no = formNo;
+  formNo = 0;
+  form.hidden = true;
+  form.removeAttribute('style');
+  document.documentElement.classList.remove('form-open');
+  scrollTo(0, pageY);
+  if (opener) opener.focus({ preventScroll: true });
+  log(`formularz ${no}, ${how}; pomiar przycisku Zapisz: ${summary}`);
+}
+$('form1').onclick = () => openForm(1);
+$('form2').onclick = () => openForm(2);
+$('formSave').onclick = () => closeForm('Zapisz');
+$('formCancel').onclick = () => closeForm('Anuluj');
+// Opóźnienie, bo klawiatura wysuwa się z animacją.
+form.addEventListener('focusin', () => setTimeout(measure, 700));
+form.addEventListener('input', measure);
+if (vv) for (const type of ['resize', 'scroll']) vv.addEventListener(type, fit);
 
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('result').textContent); $('outR').textContent = 'Skopiowano.'; }
