@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-title" content="Próba">
+<title>Próba techniczna, nie aplikacja</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 34rem; font: 17px/1.45 -apple-system, system-ui, sans-serif; color: #1a1a1a; background: #fff;
+    padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 40px); }
+  h1 { font-size: 1.4rem; margin: 0 0 8px; }
+  h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  p { margin: 0 0 12px; }
+  .banner { background: #fff3c4; border: 1px solid #8a6d00; border-radius: 10px; padding: 10px 12px; }
+  section { border-top: 1px solid #ccc; padding: 20px 0 8px; margin-top: 12px; }
+  button, input { font: inherit; width: 100%; min-height: 48px; border-radius: 10px; margin: 0 0 10px; }
+  button { border: 1px solid #1f4fbf; background: #1f4fbf; color: #fff; padding: 10px 12px; }
+  button.light { background: #fff; color: #1f4fbf; }
+  button[aria-pressed="true"] { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
+  input { border: 1px solid #767676; padding: 10px 12px; }
+  input[type=file] { padding: 9px; }
+  .row { display: flex; gap: 10px; }
+  .status { background: #f1f3f7; border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere; }
+  .status:empty { display: none; }
+  label { display: block; margin-bottom: 6px; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: #f1f3f7; border-radius: 10px; padding: 12px; }
+  :focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Próba techniczna</h1>
+<p class="banner">To nie jest aplikacja. Nie wpisuj tu prawdziwych decyzji.</p>
+
+<section id="install" hidden>
+  <h2>1. Dodaj do ekranu początkowego</h2>
+  <p>Jesteś w przeglądarce. Dotknij „Udostępnij” (na iOS 26 może być pod „…”), potem „Do ekranu początkowego”. Zostaw włączone otwieranie jako aplikacja.</p>
+  <p>Zamknij Safari i otwórz ikonę „Próba”. Dalsze kroki rób już tam.</p>
+</section>
+
+<main id="app">
+  <section>
+    <h2>2. Zapis</h2>
+    <p id="entry" class="status" role="status"></p>
+    <label for="text">Wpis testowy</label>
+    <input id="text" value="Test: zażółć gęślą jaźń" autocomplete="off">
+    <button id="save">Zapisz wpis</button>
+    <p>Teraz zamknij aplikację całkowicie: przeciągnij palcem od dołu, zatrzymaj, wyrzuć „Próbę” w górę. Otwórz ją znowu z ikony.</p>
+    <div data-q="zapis-po-zamknieciu"><p>Czy wpis nadal tu jest?</p></div>
+  </section>
+
+  <section>
+    <h2>3. Eksport</h2>
+    <p>Zrób po kolei trzy sposoby. Każdy plik zapisz w Plikach, najlepiej w „Na moim iPhonie”.</p>
+    <button id="expA">Sposób A: udostępnij plik JSON</button>
+    <p id="outA" class="status" role="status"></p>
+    <div data-q="A-plik-w-Plikach"><p>Czy plik „proba-A” jest w Plikach?</p></div>
+    <button id="expB">Sposób B: udostępnij plik TXT</button>
+    <p id="outB" class="status" role="status"></p>
+    <div data-q="B-plik-w-Plikach"><p>Czy plik „proba-B” jest w Plikach?</p></div>
+    <p>Sposób C może pokazać ekran bez powrotu. Wtedy zapisz plik, jeśli się da, zamknij aplikację całkowicie i otwórz ją znowu.</p>
+    <button id="expC">Sposób C: pobierz plik</button>
+    <p id="outC" class="status" role="status"></p>
+    <div data-q="C-plik-w-Plikach"><p>Czy plik „proba-C” jest w Plikach?</p></div>
+    <div data-q="C-powrot-bez-zamykania"><p>Czy po sposobie C dało się wrócić bez zamykania aplikacji?</p></div>
+    <p>Jeśli żadnego pliku nie ma w Plikach, pomiń krok 4 i nie usuwaj ikony. Przejdź do kroku 5.</p>
+  </section>
+
+  <section>
+    <h2>4. Odtworzenie</h2>
+    <p>Usuń ikonę „Próba” z ekranu początkowego razem z danymi. Wróć do Safari, dodaj stronę jeszcze raz i otwórz z nowej ikony. W kroku 2 powinno być „Brak wpisu”.</p>
+    <p>Potem wczytaj po kolei pliki, które masz w Plikach.</p>
+    <label for="file">Wczytaj plik kopii</label>
+    <input id="file" type="file">
+    <p id="outI" class="status" role="status"></p>
+    <div data-q="wpis-wrocil"><p>Czy wpis wrócił w kroku 2?</p></div>
+  </section>
+
+  <section>
+    <h2>5. Wynik</h2>
+    <p id="missing"></p>
+    <p>Skopiuj wynik i wklej go w wątku z Claude.</p>
+    <button id="copy">Kopiuj wynik</button>
+    <p id="outR" class="status" role="status"></p>
+    <pre id="result" tabindex="0" aria-label="Wynik próby"></pre>
+  </section>
+</main>
+
+<script>
+'use strict';
+// Origin mmanaj.github.io jest wspólny dla wszystkich stron konta, stąd prefiks.
+const KEY = 'proba-dziennik', FORMAT = 'proba-dziennik-decyzji';
+const $ = id => document.getElementById(id);
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+let state = { entry: null, log: [], answers: {} };
+let idbEntry = null, idbError = '';
+
+const errText = e => `${e && e.name || 'Błąd'}: ${e && e.message || e}`;
+
+function idb(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(KEY, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('kv');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result, tx = db.transaction('kv', mode);
+      const req = fn(tx.objectStore('kv'));
+      tx.oncomplete = () => { db.close(); resolve(req.result); };
+      tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { $('entry').textContent = 'Zapis się nie udał. ' + errText(e); }
+}
+function log(what) {
+  state.log.push(`${new Date().toISOString()} ${what}`);
+  persist();
+  render();
+}
+async function storeEntry(entry) {
+  state.entry = entry;
+  persist();
+  try { await idb('readwrite', s => s.put(entry, 'entry')); idbEntry = entry; idbError = ''; }
+  catch (e) { idbError = errText(e); }
+}
+function checksum(s) {
+  let h = 5381;
+  for (const c of s) h = (h * 33 + c.codePointAt(0)) >>> 0;
+  return h.toString(16);
+}
+
+function render() {
+  const inLs = !!state.entry, inIdb = !!idbEntry;
+  $('entry').textContent = inLs || inIdb
+    ? `Jest wpis: „${(state.entry || idbEntry).text}”. Pamięć 1: ${inLs ? 'jest' : 'brak'}, pamięć 2: ${inIdb ? 'jest' : 'brak'}${idbError ? ' (' + idbError + ')' : ''}.`
+    : 'Brak wpisu.' + (idbError ? ' ' + idbError : '');
+  for (const box of document.querySelectorAll('[data-q]'))
+    for (const b of box.querySelectorAll('button'))
+      b.setAttribute('aria-pressed', String(state.answers[box.dataset.q] === b.textContent));
+  // Odpowiedzi po ostatnim eksporcie znikają razem z ikoną, więc trzeba je podać jeszcze raz.
+  const missing = [...document.querySelectorAll('[data-q]')].filter(q => !state.answers[q.dataset.q]);
+  $('missing').textContent = missing.length
+    ? 'Zaznacz jeszcze odpowiedzi: ' + missing.map(q => `„${q.querySelector('p').textContent}”`).join(' ')
+    : 'Wszystkie odpowiedzi są zaznaczone.';
+  $('result').textContent = [
+    'WYNIK PRÓBY',
+    ...Object.entries(state.answers).map(([k, v]) => `${k}: ${v}`),
+    '', ...state.log
+  ].join('\n');
+}
+
+for (const box of document.querySelectorAll('[data-q]')) {
+  const question = box.querySelector('p');
+  question.id = 'q-' + box.dataset.q;
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-labelledby', question.id);
+  for (const answer of ['Tak', 'Nie']) {
+    const b = document.createElement('button');
+    b.className = 'light';
+    b.textContent = answer;
+    b.onclick = () => { state.answers[box.dataset.q] = answer; log(`odpowiedź ${box.dataset.q}: ${answer}`); };
+    row.append(b);
+  }
+  box.append(row);
+}
+
+$('save').onclick = async () => {
+  await storeEntry({ text: $('text').value, at: new Date().toISOString() });
+  let kept = 'brak API';
+  try { if (navigator.storage && navigator.storage.persist) kept = String(await navigator.storage.persist()); }
+  catch (e) { kept = errText(e); }
+  log(`zapis; trwałe przechowywanie: ${kept}; IndexedDB: ${idbError || 'ok'}`);
+};
+
+function makeFile(way, ext, type) {
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  const body = JSON.stringify({
+    format: FORMAT, version: 1, way, exportedAt: now.toISOString(),
+    entry: state.entry, sum: checksum(JSON.stringify(state.entry)), log: state.log, answers: state.answers
+  }, null, 2);
+  return new File([body], `proba-${way}-${day}.${ext}`, { type });
+}
+
+function needEntry(way) {
+  if (state.entry) return true;
+  $('out' + way).textContent = 'Najpierw zapisz wpis w kroku 2.';
+  return false;
+}
+
+async function shareWay(way, ext, type) {
+  if (!needEntry(way)) return;
+  const file = makeFile(way, ext, type), out = $('out' + way);
+  let result;
+  if (!navigator.share || !navigator.canShare || !navigator.canShare({ files: [file] })) {
+    result = 'telefon nie pozwala udostępnić tego pliku';
+  } else {
+    // Wynik mówi, czy strona odróżni zapis od anulowania.
+    try { await navigator.share({ files: [file] }); result = 'telefon zgłosił: udostępniono'; }
+    catch (e) { result = e.name === 'AbortError' ? 'telefon zgłosił: anulowano' : errText(e); }
+  }
+  out.textContent = `Sposób ${way}: ${result}.`;
+  log(`eksport ${way}: ${result}`);
+}
+$('expA').onclick = () => shareWay('A', 'json', 'application/json');
+$('expB').onclick = () => shareWay('B', 'txt', 'text/plain');
+$('expC').onclick = () => {
+  if (!needEntry('C')) return;
+  log('eksport C: rozpoczęto pobieranie'); // przed kliknięciem, bo strona może już nie wrócić
+  const file = makeFile('C', 'json', 'application/json');
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  $('outC').textContent = 'Sposób C: pobieranie rozpoczęte. Sprawdź Pliki, folder „Pobrane”.';
+};
+
+$('file').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const info = `nazwa ${file.name}, typ ${file.type || 'brak'}, ${file.size} B`;
+  const wasEmpty = !state.entry && !idbEntry;
+  let result;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.format !== FORMAT || !data.entry) throw new Error('to nie jest plik tej próby');
+    if (checksum(JSON.stringify(data.entry)) !== data.sum) throw new Error('treść pliku się zmieniła');
+    // Usunięcie ikony kasuje dziennik zdarzeń, więc wraca razem z plikiem.
+    state.log = [...new Set([...(data.log || []), ...state.log])].sort();
+    state.answers = { ...(data.answers || {}), ...state.answers };
+    await storeEntry(data.entry);
+    result = `plik ${data.way} wczytany`;
+  } catch (e) { result = 'nie udało się. ' + errText(e); }
+  $('outI').textContent = `Import: ${result}.`;
+  log(`import: ${result}; ${info}; dziennik przed importem pusty: ${wasEmpty ? 'tak' : 'nie'}`);
+  event.target.value = '';
+};
+
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('result').textContent); $('outR').textContent = 'Skopiowano.'; }
+  catch (e) { $('outR').textContent = 'Nie udało się skopiować. Zaznacz tekst poniżej albo zrób zrzut ekranu.'; }
+};
+
+(async () => {
+  $('install').hidden = standalone;
+  try { state = { ...state, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; }
+  catch (e) { $('outR').textContent = 'Odczyt się nie udał. ' + errText(e); }
+  try { idbEntry = await idb('readonly', s => s.get('entry')) || null; }
+  catch (e) { idbError = errText(e); }
+  const version = (navigator.userAgent.match(/Version\/[\d.]+/) || navigator.userAgent.match(/OS [\d_]+/) || ['nieznana wersja'])[0];
+  log(`start; ${standalone ? 'z ikony' : 'w przeglądarce'}; ${version}; localStorage: ${state.entry ? 'wpis' : 'pusto'}; IndexedDB: ${idbError || (idbEntry ? 'wpis' : 'pusto')}`);
+})();
+</script>
+</body>
+</html>
