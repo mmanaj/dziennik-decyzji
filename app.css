@@ -79,6 +79,7 @@ svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; s
 .rest { padding: 24px 0 8px; }
 .rest h2 { padding-bottom: 8px; }
 .nothing-due { background: var(--soft); padding: 16px calc(20px + var(--right)) 16px calc(20px + var(--left)); }
+.reminder + .yellow { margin-top: 16px; }
 .reminder { padding: 16px calc(20px + var(--right)) 0 calc(20px + var(--left)); }
 .item { display: block; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; padding: 14px calc(20px + var(--right)) 14px calc(20px + var(--left)); text-align: left; }
 .due .item { border-color: var(--ink); }

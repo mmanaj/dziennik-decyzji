@@ -37,6 +37,8 @@ export const T={
  readP:'Aplikacja niczego nie zmieniła w zapisanych danych. Spróbuj ponownie albo zamknij aplikację i otwórz ją jeszcze raz.',
  readW:'Nie usuwaj aplikacji z telefonu, bo usuniesz też decyzje.',
  retry:'Spróbuj ponownie', // B5
+ partH:n=>`Nie udało się odczytać ${n} decyzji`,
+ partP:'Ich dane są nadal na telefonie i trafią też do pliku kopii. Nie usuwaj aplikacji, żeby ich nie stracić.', // B5-5, B5-6
  mSave:d=>'Zapisano. '+see(d),
  mSaveNo:'Zapisano decyzję.',
  mEdit:'Zapisano zmiany.',
@@ -69,7 +71,8 @@ export const T={
  date:'Data powrotu',
  hDate:'Najwcześniej jutro.',
  eDate:'Podaj datę powrotu albo wybierz „Bez powrotu”.',
- ePast:'Wybierz jutro albo późniejszy dzień.', // C3, C4
+ ePast:'Wybierz jutro albo późniejszy dzień.',
+ eYear:'Wpisz rok czterema cyframi.', // C3, C4
  draft:'To przywrócony szkic. Nie jest jeszcze zapisany w dzienniku.',
  dropNewH:'Porzucić szkic?',
  dropNewP:'Wpisany tekst zniknie. Nie da się go odzyskać.',

@@ -320,6 +320,82 @@ const tests = {
     await done(p);
   },
 
+  async 'poprawki po QA'() {
+    // Data z rokiem powyżej 9999
+    const year = '20270-03-15';
+    const force = p => p.evaluate(v => { const e = document.getElementById('date'); e.max = ''; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, year);
+    let p = await open({ data: journal([decision({ what: 'Ważna', returnOn: day(-1) })]) }), before = await p.data();
+    await add(p); await chip(p, 'own');
+    await p.locator('#date').focus(); await p.keyboard.type('150320270'); await p.act('save');
+    check((await p.data()).decisions.every(d => d.returnOn.length === 10), '1.5 rok z klawiatury ma najwyżej 4 cyfry');
+    await done(p);
+    for (const [name, steps] of [['nowa', async p => { await add(p); }], ['edycja', async p => { await p.act('open'); await p.act('edit'); }], ['podtrzymanie', async p => { await p.act('open'); await p.act('uphold'); }]]) {
+      p = await open({ data: before }); await steps(p); await chip(p, 'own'); await force(p);
+      same(await p.locator('#term-summary').innerText(), '', '1.5 bez podpowiedzi przy złym roku: ' + name);
+      await p.act('save');
+      check(await p.locator('#date-error').count() === 1, '1.5 rok 20270 zablokowany: ' + name); same(await p.focus(), 'date', '1.5 fokus na dacie: ' + name);
+      same(await p.data(), before, '1.5 dane bez zmian: ' + name);
+      await p.reload(); check(await p.has('Ważna'), '9.1 dziennik nadal czytelny: ' + name); await done(p);
+    }
+    p = await open(); await p.act('backup');
+    await p.setInputFiles('#file', { name: 'k.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(copyFile({ decisions: [decision({ returnOn: year })] }))) }); await p.waitForTimeout(60);
+    check(await p.has('Ten plik nie jest poprawną kopią') && await p.data() === null, '6.6 import z rokiem 20270'); await done(p);
+    // Zegar poza zakresem: zapis nieczytelnych danych jest odrzucany przez sam magazyn
+    p = await open({ data: before }); await p.clock.setFixedTime(new Date(12000, 0, 1)); await add(p); await chip(p, 'never'); await p.act('save');
+    check(await p.has('Nie zapisano decyzji'), '9.2 magazyn odrzuca dane, których nie odczyta'); same(await p.data(), before, '9.2 dane bez zmian'); await done(p);
+
+    // Uszkodzone wpisy
+    const good = decision({ what: 'Dobra', returnOn: day(-1) }), other = decision({ what: 'Druga' });
+    const broken = [decision({ what: 'Zepsuta', returnOn: year, extra: { a: 1 } }), null, 'tekst', { id: good.id, what: 'Powtórzone id' }, decision({ id: good.id, what: 'Poprawna z tym samym id' })];
+    const kept = async (name, n = broken) => { const list = (await p.data()).decisions; same(n.filter(b => !list.some(d => JSON.stringify(d) === JSON.stringify(b))), [], '9.4 uszkodzone wpisy nietknięte: ' + name); };
+    p = await open({ data: journal([broken[0], good, ...broken.slice(1), other]), share: 'ok' });
+    same((await p.locator('.item b').allInnerTexts()).sort(), ['Dobra', 'Druga'], '9.4 widać resztę decyzji');
+    check(await p.has('Nie udało się odczytać 5 decyzji'), '9.4 komunikat z liczbą');
+    await p.act('backup'); await p.act('export'); await p.waitForTimeout(60); await p.settle();
+    check(await p.has('Zrobiono kopię.'), '5.2 kopia mimo uszkodzonych wpisów'); await kept('kopia');
+    const body = await p.evaluate(() => shared.body), file = JSON.parse(body);
+    same([file.decisions.map(d => d.what), file.unreadable], [['Dobra', 'Druga'], broken], '5.2 kopia ma wszystko');
+    same((await p.data()).dirty, false, '5.7 bez zmian do kopii'); await p.act('back');
+    await add(p, 'Trzecia'); await p.act('save'); await kept('nowa');
+    await p.waitForTimeout(450); await p.act('open'); await p.act('uphold'); await p.act('save'); await kept('podtrzymanie');
+    await p.waitForTimeout(450); await p.locator('.item', { hasText: 'Druga' }).click(); await p.act('edit'); await p.fill('#why', 'x'); await p.act('save'); await kept('edycja');
+    await p.waitForTimeout(450); await p.locator('.item', { hasText: 'Druga' }).click(); await p.act('outdate'); await p.act('dialog-yes'); await kept('nieaktualna');
+    await p.locator('.item', { hasText: 'Druga' }).click(); await p.act('delete'); await p.act('dialog-yes'); await kept('usunięcie');
+    same((await p.locator('.item b').allInnerTexts()).sort(), ['Dobra', 'Trzecia'], '9.4 zmiany działają'); await done(p);
+    // Odtworzenie kopii, w której są też nieodczytane wpisy
+    const pick = async () => { await p.setInputFiles('#file', { name: 'k.json', mimeType: 'application/json', buffer: Buffer.from(body) }); await p.waitForTimeout(60); await p.act('dialog-yes'); };
+    p = await open(); await p.act('backup'); await pick(); await kept('odtworzenie');
+    check(await p.has('Dobra') && await p.has('Nie udało się odczytać 5 decyzji'), '6.1 odtworzenie z nieodczytanymi'); await done(p);
+    p = await open({ data: journal(broken.slice(0, 3)), share: 'ok' });
+    check(await p.has('Nie udało się odczytać 3 decyzji') && await p.has('Dodaj decyzję'), '9.4 same uszkodzone wpisy');
+    await p.act('backup'); await p.act('export'); await p.waitForTimeout(60); await p.settle(); check(await p.has('Zrobiono kopię.'), '5.2 kopia samych uszkodzonych');
+    await pick(); await kept('odtworzenie do dziennika z uszkodzonymi'); same((await p.data()).decisions.length, 7, '6.1 bez powielania'); await done(p);
+    // Uszkodzone pola wokół decyzji nie odcinają decyzji, a nieznany dokument nadal jest nietykalny
+    p = await open({ data: journal([good], { lastCopyAt: '+012000-01-01T00:00:00.000Z', dirty: 'x' }) }); check(await p.has('Dobra'), '9.4 zła data kopii'); await done(p);
+    for (const data of [journal([good], { version: 2 }), journal({ 0: good })]) {
+      p = await open({ data }); check(await p.has('Nie udało się odczytać decyzji') && !await p.has('Dodaj decyzję'), '9.4 nieznany dokument'); same(await p.data(), data, '9.4 bez zmian'); await done(p);
+    }
+
+    // Fokus po błędzie zapisu, gdy wcześniej były błędy pól
+    for (const n of [0, 1]) {
+      p = await open(); await p.act('add'); await p.act('save'); await p.fill('#what', 'a'); await p.fill('#why', 'b'); await p.breakWrites(true); await p.act('save', n);
+      check(await p.has('Nie zapisano decyzji') && await p.locator('.field-error').count() === 0, '9.2 komunikat po błędach pól');
+      same(await p.evaluate(() => [...document.querySelectorAll('[data-action="save"]:not(#problem *)')].indexOf(document.activeElement)), n, '9.2 fokus na użytym „Zapisz”'); await done(p);
+    }
+
+    // „Zrób kopię” po powrocie w trakcie udostępniania
+    p = await open({ data: journal([decision()]), share: 'ok' });
+    await p.evaluate(() => { window.calls = 0; Object.defineProperty(navigator, 'share', { configurable: true, value: () => { calls++; return new Promise(r => { window.endShare = r; }); } }); });
+    const button = p.locator('[data-action="export"]');
+    await p.act('backup'); await p.act('export'); await p.act('back'); await p.act('backup');
+    same([await button.innerText(), await button.getAttribute('aria-disabled')], ['Przygotowuję plik…', 'true'], '5.2 trwające udostępnianie widać po powrocie');
+    await button.click({ force: true }); same(await p.evaluate(() => calls), 1, '5.2 jedno udostępnianie naraz');
+    await p.act('import'); await p.evaluate(() => endShare()); await p.waitForTimeout(60); await p.settle();
+    await p.act('dialog-no'); same(await p.focus(), 'import', '10.3 fokus po oknie zamkniętym po udostępnieniu');
+    check(await p.has('Zrobiono kopię.'), '5.7 wynik po powrocie'); same([await button.innerText(), await button.getAttribute('aria-disabled')], ['Zrób kopię', null], '5.2 przycisk znów działa');
+    await p.act('export'); same(await p.evaluate(() => calls), 2, '5.2 kolejna kopia'); await done(p);
+  },
+
   async 'cofanie i aktualizacja'() {
     let p = await open({ data: journal([decision({ what: 'Pierwsza' })]) });
     const goBack = async () => { await p.evaluate(() => history.back()); await p.waitForTimeout(80); };
@@ -359,7 +435,7 @@ const tests = {
     const full = journal(list), item = n => p => p.act('open', n);
     const states = {
       A1: [{ installed: false }], A1kopia: [{ installed: false, data: { ...full } }, async p => { await p.act('backup'); await p.act('install'); }],
-      B1: [{}], B2: [{ data: journal([decision()]) }], B4: [{ data: full }], B5: [{ data: 'x' }],
+      B1: [{}], B2: [{ data: journal([decision()]) }], B4: [{ data: full }], B4uszkodzone: [{ data: journal([null, ...list]) }], B1uszkodzone: [{ data: journal([null, 1]) }], B5: [{ data: 'x' }],
       B6: [{}, async p => { await add(p); await p.act('save'); await p.settle(); }],
       C1: [{}, p => p.act('add')], C3: [{}, async p => { await p.act('add'); await chip(p, 'own'); await p.act('save'); }],
       C5: [{}, async p => { await add(p); await p.reload(); await p.act('add'); await p.settle(); }], C6: [{}, async p => { await add(p); await p.act('cancel'); }],

@@ -1,6 +1,6 @@
-// Plik kopii: { format, version, exportedAt, decisions }.
-import { today } from './dates.js?v=3e1a4e9cda';
-import { FORMAT, VERSION, areDecisions, isInstant } from './store.js?v=3e1a4e9cda';
+// Plik kopii: { format, version, exportedAt, decisions } i `unreadable`, gdy w dzienniku są uszkodzone wpisy.
+import { today } from './dates.js?v=aa0070feb0';
+import { FORMAT, VERSION, areDecisions, isInstant } from './store.js?v=aa0070feb0';
 
 const makeFile = body => new File([body], `dziennik-decyzji-${today()}.json`, { type: 'application/json' });
 
@@ -10,8 +10,8 @@ export function canShareCopy() {
 }
 
 /** Zwraca 'shared', 'downloaded' albo 'cancelled'. Rzuca, gdy pliku nie udało się zrobić lub przekazać. */
-export async function exportCopy(decisions, exportedAt, viaShare) {
-  const body = JSON.stringify({ format: FORMAT, version: VERSION, exportedAt, decisions }, null, 2);
+export async function exportCopy({ decisions, unreadable }, exportedAt, viaShare) {
+  const body = JSON.stringify({ format: FORMAT, version: VERSION, exportedAt, decisions, ...(unreadable.length && { unreadable }) }, null, 2);
   const file = makeFile(body);
   if (viaShare) {
     try {
@@ -39,7 +39,9 @@ export async function parseCopy(file) {
     const data = JSON.parse(await file.text());
     if (data.format !== FORMAT || !Number.isInteger(data.version) || data.version < 1) return { problem: 'invalid' };
     if (data.version > VERSION) return { problem: 'newer' };
-    if (!isInstant(data.exportedAt) || !areDecisions(data.decisions) || !data.decisions.length) return { problem: 'invalid' };
-    return { copy: { exportedAt: data.exportedAt, decisions: data.decisions } };
+    const { exportedAt, decisions, unreadable = [] } = data;
+    if (!isInstant(exportedAt) || !areDecisions(decisions) || !Array.isArray(unreadable) ||
+      !(decisions.length + unreadable.length)) return { problem: 'invalid' };
+    return { copy: { exportedAt, decisions, unreadable } };
   } catch { return { problem: 'invalid' }; }
 }

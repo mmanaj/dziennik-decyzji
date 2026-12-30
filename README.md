@@ -32,4 +32,6 @@ Aplikacja nie wymaga budowania. Wystarczy dowolny serwer plików:
 
 Decyzja: `{ id, what, why, rejected, savedAt, returnOn, outdated, reviews: [{ on, result, returnOn }] }`.
 
+Wpis z `decisions`, którego nie da się odczytać, zostaje na miejscu bez zmian, a w pliku kopii trafia do `unreadable`. Pozostałe decyzje działają normalnie.
+
 Font Schibsted Grotesk jest na licencji SIL OFL 1.1 (`fonts/OFL.txt`).

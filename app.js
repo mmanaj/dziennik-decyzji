@@ -1,10 +1,10 @@
-import { T } from './texts.js?v=3e1a4e9cda';
-import { icon } from './icons.js?v=3e1a4e9cda';
-import { addDays, addMonths, dayOf, longDate, shortDate, today } from './dates.js?v=3e1a4e9cda';
-import * as store from './store.js?v=3e1a4e9cda';
-import { canShareCopy, exportCopy, parseCopy } from './backup.js?v=3e1a4e9cda';
-import { keepAboveKeyboard } from './keyboard.js?v=3e1a4e9cda';
-import { updateIfNewer } from './update.js?v=3e1a4e9cda';
+import { T } from './texts.js?v=aa0070feb0';
+import { icon } from './icons.js?v=aa0070feb0';
+import { addDays, addMonths, dayOf, isDay, longDate, shortDate, today } from './dates.js?v=aa0070feb0';
+import * as store from './store.js?v=aa0070feb0';
+import { canShareCopy, exportCopy, parseCopy } from './backup.js?v=aa0070feb0';
+import { keepAboveKeyboard } from './keyboard.js?v=aa0070feb0';
+import { updateIfNewer } from './update.js?v=aa0070feb0';
 
 const app = document.getElementById('app');
 const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -38,6 +38,8 @@ function needsCopy() {
   const since = journal.lastCopyAt ?? journal.decisions.map(d => d.savedAt).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   return dayOf(since) <= addDays(-7);
 }
+
+const nothingToCopy = () => !(journal.decisions.length + journal.unreadable.length);
 
 // ---------- fragmenty widoku ----------
 const escape = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -76,7 +78,7 @@ function termDay() {
     case 'w2': return addDays(14);
     case 'm1': return addMonths(1);
     case 'm3': return addMonths(3);
-    case 'own': return form.date || null;
+    case 'own': return isDay(form.date) ? form.date : null;
     case 'keep': return current().returnOn;
     default: return null;
   }
@@ -92,7 +94,7 @@ const fieldError = name =>
   errors[name] ? `<p class="field-error" id="${name}-error">${icon('warn')}<span>${errors[name]}</span></p>` : '';
 const dateField = () => form.term !== 'own' ? '' : `<div class="date"><label for="date">${T.date}</label>
   <p class="help" id="date-help">${T.hDate}</p>
-  <input type="date" id="date" required min="${addDays(1)}" value="${form.date}" ${errors.date ? 'aria-invalid="true"' : ''}
+  <input type="date" id="date" required min="${addDays(1)}" max="9999-12-31" value="${form.date}" ${errors.date ? 'aria-invalid="true"' : ''}
     aria-describedby="${errors.date ? 'date-error ' : ''}date-help">${fieldError('date')}</div>`;
 
 function termPicker(legend) {
@@ -140,9 +142,11 @@ const views = {
       : `<section class="nothing-due"><h2>${T.due}</h2><p>${T.noDue}</p></section>`;
     const reminder = remind ? `<div class="reminder">${note('info', `<strong>${journal.lastCopyAt ? T.remOH : T.remH}</strong>
       <p>${journal.lastCopyAt ? T.remOP(longDate(dayOf(journal.lastCopyAt))) : T.remP}</p>${link('backup', T.remBtn, 'under')}`)}</div>` : '';
+    const damaged = journal.unreadable.length
+      ? `<div class="reminder">${note('warn', `<strong>${T.partH(journal.unreadable.length)}</strong><p>${T.partP}</p>`)}</div>` : '';
     const content = journal.decisions.length
-      ? dueSection + reminder + (rest.length ? `<section class="rest"><h2>${T.rest}</h2><ul>${rest.map(listItem).join('')}</ul></section>` : '')
-      : `<div class="yellow stack"><h2 class="large">${T.emptyH}</h2><p>${T.emptyP}</p></div><div class="pad">${button('backup', T.emptyImp)}</div>`;
+      ? dueSection + damaged + reminder + (rest.length ? `<section class="rest"><h2>${T.rest}</h2><ul>${rest.map(listItem).join('')}</ul></section>` : '')
+      : `${damaged}<div class="yellow stack"><h2 class="large">${T.emptyH}</h2><p>${T.emptyP}</p></div><div class="pad">${button('backup', T.emptyImp)}</div>`;
     return `<div class="scr"><header class="top home"><h1 tabindex="-1">${T.app}</h1>
       <button type="button" class="lnk" data-action="backup" ${remind ? `aria-label="${T.copyWarn}"` : ''}>${remind ? icon('warn') : ''}${T.copy}</button></header>${content}</div>
       <div class="bottom">${slot('message', 'status')}${button('add', T.add, 'primary', 'plus')}</div>`;
@@ -176,12 +180,12 @@ const views = {
   },
 
   backup() {
-    const empty = !journal.decisions.length;
+    const empty = nothingToCopy();
     return `<div class="scr">${backBar(T.bT)}<div class="pad">
       <div class="stack"><div><p><strong>${journal.lastCopyAt ? T.bLast(longDate(dayOf(journal.lastCopyAt))) : T.bNone}</strong></p>
       ${journal.lastCopyAt && journal.dirty ? `<p>${T.bNewer}</p>` : ''}</div><p>${T.bWhere}</p></div>
       <div class="stack section"><h2>${T.bExp}</h2><p>${viaShare ? `${T.bHow} ` : ''}${T.bHow2}</p>${slot('export-problem', 'alert')}${slot('export-done', 'status')}
-      <button type="button" class="btn primary" data-action="export" ${empty ? 'aria-disabled="true" aria-describedby="no-export"' : ''}>${T.bExp}</button>
+      <button type="button" class="btn primary" data-action="export" ${empty || exporting ? 'aria-disabled="true"' : ''} ${empty ? 'aria-describedby="no-export"' : ''}>${exporting ? T.bBusy : T.bExp}</button>
       ${empty ? `<p id="no-export">${T.bNoDec}</p>` : ''}<p class="help">${T.bPlain}</p></div>
       <div class="stack section"><h2>${T.bImpH}</h2><p>${T.bImpP}</p>${slot('import-problem', 'alert')}${button('import', T.bImp)}
       <input type="file" id="file" hidden></div>
@@ -333,6 +337,7 @@ function validate() {
   }
   if (form.term === 'own') {
     if (!form.date) errors.date = T.eDate;
+    else if (!isDay(form.date)) errors.date = T.eYear;
     else if (form.date <= today()) errors.date = T.ePast;
   }
   return !Object.keys(errors).length;
@@ -365,7 +370,11 @@ function save(event) {
   } catch {
     const [title, text] = screen === 'uphold' ? [T.fKeep, T.fKeepP] : [decisionId ? T.failEd : T.failNew, T.failP];
     // Poprawione pola nie mogą dalej pokazywać starych błędów.
-    if (app.querySelector('[aria-invalid="true"]')) render();
+    if (app.querySelector('[aria-invalid="true"]')) {
+      const used = [...app.querySelectorAll('[data-action="save"]')].indexOf(document.activeElement);
+      render();
+      app.querySelectorAll('[data-action="save"]')[used]?.focus({ preventScroll: true });
+    }
     return showProblem('problem', failure(title, text, 'save'));
   }
   lastSave = { x: event.clientX, y: event.clientY, at: performance.now() };
@@ -415,7 +424,7 @@ const remove = () => changeOrFail(() => store.deleteDecision(decisionId), T.fDel
 
 // ---------- kopia ----------
 async function makeCopy() {
-  if (exporting || !journal.decisions.length) return;
+  if (exporting || nothingToCopy()) return;
   exporting = true;
   const trigger = app.querySelector('[data-action="export"]');
   document.getElementById('export-problem').innerHTML = '';
@@ -426,10 +435,10 @@ async function makeCopy() {
   const at = new Date().toISOString();
   let result;
   try {
-    const { decisions } = store.readJournal();
-    result = await exportCopy(decisions, at, viaShare);
+    const saved = store.readJournal();
+    result = await exportCopy(saved, at, viaShare);
     // Plik już jest, więc nieudany zapis samej daty nie zmienia wyniku: przypomnienie po prostu zostanie.
-    if (result !== 'cancelled') try { store.markCopied(at, decisions); } catch { /* jak wyżej */ }
+    if (result !== 'cancelled') try { store.markCopied(at, saved.decisions); } catch { /* jak wyżej */ }
   } catch { result = 'failed'; }
   exporting = false;
   if (screen !== 'backup') return;
@@ -438,7 +447,9 @@ async function makeCopy() {
   const scroll = app.querySelector('.scr').scrollTop;
   render();
   app.querySelector('.scr').scrollTop = scroll;
-  app.querySelector('[data-action="export"]').focus({ preventScroll: true });
+  // Okno otwarte w trakcie udostępniania odda fokus przyciskowi z nowo narysowanego ekranu.
+  if (dialog) dialogOpener = app.querySelector(`[data-action="${dialogOpener.dataset.action}"]`);
+  else app.querySelector('[data-action="export"]').focus({ preventScroll: true });
   if (result === 'failed') showProblem('export-problem', failure(T.expFH, T.expFP, 'export'));
   if (result === 'shared') say('export-done', note('ok', `<p>${T.okShare}</p>`));
   if (result === 'downloaded') say('export-done', note('ok', `<p>${T.okDown}</p>`));

@@ -1,7 +1,7 @@
 // Dziennik leży w localStorage jako jeden dokument. Zapis podmienia go w całości albo wcale,
 // więc przerwany zapis nie zostawia połowy danych.
 // Origin mmanaj.github.io jest wspólny dla wszystkich stron konta, stąd prefiks w kluczach.
-import { isDay } from './dates.js?v=3e1a4e9cda';
+import { isDay } from './dates.js?v=aa0070feb0';
 
 const KEY = 'dziennik-decyzji:dane';
 const DRAFT_KEY = 'dziennik-decyzji:szkic';
@@ -23,23 +23,39 @@ const isDecision = d => !!d && isFilled(d.id) && isFilled(d.what) && isFilled(d.
 export const areDecisions = list =>
   Array.isArray(list) && list.every(isDecision) && new Set(list.map(d => d.id)).size === list.length;
 
-/** Rzuca błąd, gdy danych nie da się odczytać. Nigdy nie zwraca wtedy pustego dziennika. */
+/**
+ * Rzuca błąd, gdy nie da się odczytać całego dokumentu. Nigdy nie zwraca wtedy pustego dziennika.
+ * Uszkodzone wpisy trafiają do `unreadable` w niezmienionej postaci, żeby nie odcinały pozostałych.
+ */
 export function readJournal() {
   const raw = localStorage.getItem(KEY);
-  if (raw === null) return { format: FORMAT, version: VERSION, lastCopyAt: null, dirty: false, decisions: [] };
+  if (raw === null) return { format: FORMAT, version: VERSION, lastCopyAt: null, dirty: false, decisions: [], unreadable: [] };
   const data = JSON.parse(raw);
-  if (!data || data.format !== FORMAT || data.version !== VERSION || !areDecisions(data.decisions) ||
-    !(data.lastCopyAt === null || isInstant(data.lastCopyAt)) || typeof data.dirty !== 'boolean') {
+  if (!data || data.format !== FORMAT || data.version !== VERSION || !Array.isArray(data.decisions)) {
     throw new Error('Nieznana postać danych');
   }
-  return data;
+  const decisions = [], unreadable = [], ids = new Set();
+  for (const entry of data.decisions) {
+    if (isDecision(entry) && !ids.has(entry.id)) { decisions.push(entry); ids.add(entry.id); }
+    else unreadable.push(entry);
+  }
+  return {
+    ...data, decisions, unreadable,
+    // Zła data kopii nie może odciąć decyzji. Bez niej aplikacja najwyżej przypomni o kopii.
+    lastCopyAt: isInstant(data.lastCopyAt) ? data.lastCopyAt : null,
+    dirty: typeof data.dirty === 'boolean' ? data.dirty : true
+  };
 }
 
 // Każda zmiana wychodzi od świeżo odczytanych danych, więc błąd odczytu blokuje też zapis.
+// Zapisać można tylko to, co da się potem odczytać. Uszkodzone wpisy wracają na dysk bez zmian.
 function change(edit) {
-  const journal = readJournal();
-  edit(journal);
-  localStorage.setItem(KEY, JSON.stringify(journal));
+  const { unreadable, ...journal } = readJournal();
+  edit(journal, unreadable);
+  if (!areDecisions(journal.decisions) || !(journal.lastCopyAt === null || isInstant(journal.lastCopyAt))) {
+    throw new Error('Tych danych nie dałoby się odczytać');
+  }
+  localStorage.setItem(KEY, JSON.stringify({ ...journal, decisions: [...journal.decisions, ...unreadable] }));
 }
 
 function changeDecision(id, edit) {
@@ -83,8 +99,10 @@ export const markCopied = (at, copied) => change(journal => {
   journal.dirty = JSON.stringify(journal.decisions) !== JSON.stringify(copied);
 });
 
-export const restoreCopy = ({ exportedAt, decisions }) => change(journal => {
+export const restoreCopy = ({ exportedAt, decisions, unreadable }) => change((journal, kept) => {
   if (journal.decisions.length) throw new Error('Dziennik nie jest pusty');
+  const known = new Set(kept.map(entry => JSON.stringify(entry)));
+  kept.push(...unreadable.filter(entry => !known.has(JSON.stringify(entry))));
   Object.assign(journal, { lastCopyAt: exportedAt, dirty: false, decisions });
 });
 

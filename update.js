@@ -1,6 +1,6 @@
 // Telefon i GitHub Pages pamiętają pliki do 10 minut. Adresy plików mają ?v=, a tu sprawdzamy,
 // czy opublikowano nowszą wersję. Numer nadaje tools/stamp.cjs.
-const VERSION = '3e1a4e9cda';
+const VERSION = 'aa0070feb0';
 const TRIED = 'dziennik-decyzji:proba-aktualizacji';
 
 /** Przeładowuje stronę, gdy jest nowsza wersja. Bez internetu nic się nie dzieje. */
